@@ -87,8 +87,8 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;
 #rain{position:absolute;inset:0;width:100%;height:100%}
 #log{position:absolute;inset:.8rem 1.1rem 3rem;overflow:hidden;font-size:.78rem;line-height:1.5;color:var(--dim)}
 #log b{color:var(--cyan);font-weight:400}#log em{color:var(--red);font-style:normal}
-#theme,#snd{background:none;border:1px solid #000;color:#000;font:inherit;letter-spacing:inherit;padding:0 .5rem;margin-left:.7rem;cursor:pointer}
-#theme:hover,#snd:hover{background:#000;color:var(--yellow)}
+#theme,#snd,.xb{background:none;border:1px solid #000;color:#000;font:inherit;letter-spacing:inherit;padding:0 .5rem;margin-left:.7rem;cursor:pointer}
+#theme:hover,#snd:hover,.xb:hover{background:#000;color:var(--yellow)}
 .eco #clock,.eco .cursor{animation:none}
 #boot{position:fixed;inset:0;z-index:100;background:var(--bg);padding:2.2rem;font-size:1.05rem;line-height:1.8;color:var(--yellow);transition:opacity .45s;cursor:pointer}
 #boot.out{opacity:0;pointer-events:none}
@@ -97,8 +97,8 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;
 .st2 .bar{background:transparent;color:var(--yellow);border-bottom:1px solid var(--yellow)}
 .st3 .win{clip-path:none;border-radius:.7rem;overflow:hidden;border-color:color-mix(in srgb,var(--yellow) 50%,transparent)}
 .st3 .bar{background:color-mix(in srgb,var(--yellow) 18%,transparent);color:var(--yellow)}
-.st2 #theme,.st2 #snd,.st3 #theme,.st3 #snd{border-color:var(--yellow);color:var(--yellow)}
-.st2 #theme:hover,.st2 #snd:hover,.st3 #theme:hover,.st3 #snd:hover{background:var(--yellow);color:#000}
+.st2 #theme,.st2 #snd,.st2 .xb,.st3 #theme,.st3 #snd,.st3 .xb{border-color:var(--yellow);color:var(--yellow)}
+.st2 #theme:hover,.st2 #snd:hover,.st2 .xb:hover,.st3 #theme:hover,.st3 #snd:hover,.st3 .xb:hover{background:var(--yellow);color:#000}
 .cmd{position:absolute;left:1.1rem;right:1.1rem;bottom:.6rem;display:flex;gap:.5rem;align-items:center;border-top:1px solid #2a2a2f;padding-top:.45rem;font-size:.85rem}
 .cmd span{color:var(--yellow)}
 #cmd{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--text);font:inherit;caret-color:var(--yellow)}
@@ -524,7 +524,7 @@ function sys(msg, bad){
 }
 function runCmd(v){
   const w = v.toLowerCase().split(/\s+/), c = w[0], a = w[1], n = w.length;
-  if (c === "help" && n === 1){ sys("команды: help · theme · eco · sound · boot · bg · font · style · note · calc · hack · whoami · links reset · reset · clear"); sys("поиск: yt gh steam ai ddg + запрос"); return true; }
+  if (c === "help" && n === 1){ sys("команды: help · theme · eco · sound · boot · bg · font · style · note · calc · tr · timer · hack · whoami · links reset · reset · clear"); sys("поиск: yt gh steam ai ddg + запрос"); return true; }
   if (c === "theme" && n <= 2){ const k = +a; setTheme(k >= 1 && k <= 4 ? k - 1 : ti + 1); sys("тема " + (ti + 1) + " из " + THEMES.length); return true; }
   if (c === "eco" && n <= 2){ setEco(a === "on" ? true : a === "off" ? false : !eco); sys("эко-режим: " + (eco ? "ВКЛ" : "ВЫКЛ")); return true; }
   if (c === "reset" && n === 1){ document.querySelectorAll("[data-id]").forEach(e => setG(e, e.dataset.f)); saveG(); sys("раскладка сброшена"); return true; }
@@ -660,11 +660,14 @@ try{ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js")
 .pop textarea{resize:vertical;min-height:5.5rem}
 .pop .r{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
 .pop .r select{flex:1;width:auto}
+.pop button{background:transparent;cursor:pointer}
+.pop .hd button{border:1px solid var(--bg);padding:0 .45rem}
+.pop .bd button:hover,.pop a:hover{background:var(--yellow);color:var(--bg)}
 .pop .bd button,.pop a{border:1px solid var(--yellow);color:var(--yellow);padding:.25rem .7rem;margin:0;text-decoration:none;font:700 .9rem var(--head)}
 #tr-out{white-space:pre-wrap;min-height:4rem;border-left:3px solid var(--cyan);padding:.3rem .7rem;color:var(--cyan)}
-#radio{left:1.2rem;right:auto}
-#eq{width:100%;height:6rem}
-#radio input{flex:1;accent-color:var(--yellow)}
+#timer{left:1.2rem;right:auto}
+#tm-t{font:700 3.5rem var(--head);color:var(--cyan);text-align:center;font-variant-numeric:tabular-nums}
+#tm-m{width:5rem;background:var(--panel);color:var(--text);border:1px solid var(--dim);font:1rem var(--mono);padding:.25rem .5rem}
 </style>
 <div class="pop" id="trans" role="dialog" aria-label="Переводчик">
 <div class="hd"><span>Переводчик</span><button data-x>✕</button></div>
@@ -674,10 +677,11 @@ try{ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js")
 <div class="r"><button id="tr-go">Перевести</button><button id="tr-copy">Копировать</button><a id="tr-dl" target="_blank" rel="noopener">DeepL</a><a id="tr-gg" target="_blank" rel="noopener">Google</a></div>
 <div id="tr-out" aria-live="polite"></div>
 </div></div>
-<div class="pop" id="radio" role="dialog" aria-label="Радио">
-<div class="hd"><span id="st">Радио</span><button data-x>✕</button></div>
-<div class="bd"><canvas id="eq" width="440" height="96"></canvas>
-<div class="r"><button id="play">Играть</button><button id="next">Новый трек</button><input id="vol" type="range" min="0" max="1" step=".01" value=".4" aria-label="Громкость"></div>
+<div class="pop" id="timer" role="dialog" aria-label="Таймер">
+<div class="hd"><span>Фокус-таймер</span><button data-x>✕</button></div>
+<div class="bd"><div id="tm-t" aria-live="off">25:00</div>
+<div class="r"><button data-m="25">Работа 25</button><button data-m="5">Отдых 5</button><button data-m="15">Отдых 15</button></div>
+<div class="r"><input id="tm-m" type="number" min="1" max="600" value="25" aria-label="Минуты"><button id="tm-go">Старт</button><button id="tm-stop">Стоп</button></div>
 </div></div>
 <script>
 (()=>{
@@ -700,35 +704,33 @@ g("tr-in").onkeydown=e=>{if(e.ctrlKey&&e.key==="Enter")translate();};
 g("tr-copy").onclick=()=>navigator.clipboard.writeText(g("tr-out").textContent);
 g("tr-swap").onclick=()=>{const f=g("tr-from"),to=g("tr-to");if(f.value==="Autodetect")f.value=to.value==="en"?"ru":"en";[f.value,to.value]=[to.value,f.value];links();};
 
-let ac,an,master,timer,step=0,next=0,track;
-const pick=a=>a[Math.random()*a.length|0],hz=m=>440*2**((m-69)/12);
-function make(){const root=pick([33,35,36,38,40]);track={bpm:84+(Math.random()*30|0),prog:pick([[0,-4,3,-2],[0,5,-4,-2],[0,0,-4,-5],[0,3,-2,5]]).map(x=>root+x),arp:Array.from({length:8},()=>pick([0,3,7,10,12,15,19]))};
-g("st").textContent=pick(["Neon","Chrome","Static","Midnight","Acid"])+" "+pick(["Rain","Drive","Ghost","Signal","District"])+" · "+track.bpm+" BPM";}
-function tone(t,f,d,type,v,cut){const o=ac.createOscillator(),a=ac.createGain(),l=ac.createBiquadFilter();o.type=type;o.frequency.value=f;l.frequency.value=cut;a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(l).connect(a).connect(master);o.start(t);o.stop(t+d);}
-function kick(t){const o=ac.createOscillator(),a=ac.createGain();o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(40,t+.15);a.gain.setValueAtTime(.7,t);a.gain.exponentialRampToValueAtTime(.001,t+.25);o.connect(a).connect(master);o.start(t);o.stop(t+.25);}
-function tick(){while(next<ac.currentTime+.6){const d=60/track.bpm/4,i=step%16,root=track.prog[(step/16|0)%4];
-if(i%4===0)kick(next);
-if(i%2===0)tone(next,hz(root),d*1.8,"sawtooth",.22,500);
-if(i%4===2)tone(next,7000+Math.random()*2000,.04,"square",.04,12000);
-tone(next,hz(root+24+track.arp[i%8]),d*2.5,"square",.05,1800);
-if(i===0)[0,3,7].forEach(x=>tone(next,hz(root+24+x),d*16,"sawtooth",.035,900));
-next+=d;step++;}}
-function draw(){if(!timer)return;const c=g("eq").getContext("2d"),b=new Uint8Array(an.frequencyBinCount);an.getByteFrequencyData(b);c.clearRect(0,0,440,96);c.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--cyan");for(let i=0;i<44;i++){const h=b[i]/255*96;for(let y=0;y<h;y+=6)c.fillRect(i*10,96-y-4,8,4);}requestAnimationFrame(draw);}
-function stop(){clearInterval(timer);timer=0;if(ac)ac.suspend();g("play").textContent="Играть";}
-function play(){if(!ac){ac=new AudioContext();master=ac.createGain();an=ac.createAnalyser();an.fftSize=128;master.gain.value=g("vol").value;master.connect(an).connect(ac.destination);}
-ac.resume();if(!track)make();next=ac.currentTime+.05;tick();timer=setInterval(tick,200);g("play").textContent="Пауза";draw();}
-g("play").onclick=()=>timer?stop():play();
-g("next").onclick=()=>{make();step=0;if(!timer)play();};
-g("vol").oninput=e=>{if(master)master.gain.value=e.target.value;};
-
+const K="nc-timer",T=document.title;let iv=0,actx;
+const get=()=>{try{return +localStorage.getItem(K)||0;}catch(e){return 0;}};
+const put=v=>{try{v?localStorage.setItem(K,v):localStorage.removeItem(K);}catch(e){}};
+const fmt=s=>String(s/60|0).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
+function wake(){try{actx=actx||new AudioContext();actx.resume();}catch(e){}}
+function alarm(){if(!actx||actx.state!=="running")return;for(let i=0;i<6;i++){const o=actx.createOscillator(),a=actx.createGain(),t=actx.currentTime+i*.3;o.type="square";o.frequency.value=i%2?660:990;a.gain.value=.06;o.connect(a).connect(actx.destination);o.start(t);o.stop(t+.2);}}
+let end=0;
+function halt(){clearInterval(iv);iv=0;end=0;document.title=T;}
+function upd(){if(get()!==end){const v=get();halt();if(v)run(v);else g("tm-t").textContent=fmt(g("tm-m").value*60);return;}
+const left=Math.ceil((end-Date.now())/1000);
+if(left>0){g("tm-t").textContent=fmt(left);document.title=fmt(left)+" · "+T;return;}
+if((!actx||actx.state!=="running")&&Date.now()-end<3000)return;
+halt();put(0);g("tm-t").textContent="Готово!";open("timer");alarm();}
+function run(v){clearInterval(iv);end=v;iv=setInterval(upd,500);upd();}
+function start(min){min=Math.min(600,Math.max(1,Math.round(+min)||25));g("tm-m").value=min;wake();const v=Date.now()+min*60000;put(v);run(v);}
+g("tm-go").onclick=()=>start(g("tm-m").value);
+g("tm-stop").onclick=()=>{put(0);halt();g("tm-t").textContent=fmt(g("tm-m").value*60);};
+document.querySelectorAll("#timer [data-m]").forEach(b=>b.onclick=()=>start(b.dataset.m));
+if(get()>Date.now()){run(get());g("timer").classList.add("on");addEventListener("pointerdown",wake,{once:true});}else put(0);
 const open=id=>{g(id).classList.add("on");if(id==="trans")g("tr-in").focus();};
 document.querySelectorAll(".pop [data-x]").forEach(b=>b.onclick=()=>b.closest(".pop").classList.remove("on"));
 addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll(".pop.on").forEach(p=>p.classList.remove("on"));});
 const snd=g("snd");
-for(const [id,name] of [["trans","ПЕРЕВОД"],["radio","РАДИО"]]){const b=document.createElement("button");b.textContent=name;b.onclick=()=>g(id).classList.toggle("on");snd.before(b);}
+for(const [id,name] of [["trans","ПЕРЕВОД"],["timer","ТАЙМЕР"]]){const b=document.createElement("button");b.textContent=name;b.className="xb";b.onclick=()=>g(id).classList.toggle("on");snd.before(b);}
 const old=runCmd;
-runCmd=function(v){const m=v.trim().match(/^(tr|radio)(?:\s+([\s\S]+))?$/i);if(!m)return old(v);
-if(m[1].toLowerCase()==="radio"){open("radio");play&&!timer&&play();}else{open("trans");if(m[2]){g("tr-in").value=m[2];translate();}}
+runCmd=function(v){const m=v.trim().match(/^(tr|timer)(?:\s+([\s\S]+))?$/i);if(!m)return old(v);
+if(m[1].toLowerCase()==="timer"){open("timer");if(m[2])start(m[2]);}else{open("trans");if(m[2]){g("tr-in").value=m[2];translate();}}
 return true;};
 })();
 </script>
