@@ -258,10 +258,16 @@ setEco(eco);
 
 let snd = false, ac = null;
 try{ snd = localStorage.getItem("nc-snd") === "1"; }catch(e){}
+function unlockAudio(){
+  if (!snd) return;
+  try{ ac = ac || new AudioContext(); if (ac.state !== "running") ac.resume(); }catch(e){}
+}
+["pointerdown","keydown","touchstart"].forEach(t => addEventListener(t, unlockAudio, true));
 function blip(f = 900, d = .04, v = .03){
   if (!snd) return;
   try{
-    ac = ac || new AudioContext(); if (ac.state === "suspended") ac.resume();
+    ac = ac || new AudioContext();
+    if (ac.state !== "running"){ const t0 = Date.now(); ac.resume().then(() => { if (ac.state === "running" && Date.now() - t0 < 300) blip(f, d, v); }).catch(()=>{}); return; }
     const o = ac.createOscillator(), g = ac.createGain();
     o.type = "square"; o.frequency.value = f; g.gain.value = v;
     g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + d);
@@ -624,8 +630,7 @@ $("#tdin").addEventListener("keydown", e => {
   todos.push({t: v.slice(0,200), d: 0}); e.target.value = ""; saveTodo(); renderTodo(); blip(1100, .05, .03);
 });
 renderTodo();
-// ---- анимация загрузки (не чаще раза в 30 минут; команда boot — показать снова) ----
-const BOOT_GAP = 30*60*1000;
+// ---- анимация загрузки: только по команде boot ----
 function boot(){
   const el = $("#boot");
   const ok = (n, bad) => (n + " ").padEnd(28, ".") + " " + (bad ? "<b>НЕТ</b>" : "<i>OK</i>");
@@ -643,11 +648,89 @@ function boot(){
   }, 170);
   el.onclick = end; addEventListener("keydown", end);
 }
-try{
-  const last = +localStorage.getItem("nc-boot") || 0;
-  if (!reduce && !eco && Date.now() - last > BOOT_GAP){ localStorage.setItem("nc-boot", Date.now()); boot(); }
-}catch(e){}
 try{ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {}); }catch(e){}
+</script>
+<style>
+.pop{position:fixed;z-index:50;right:1.2rem;bottom:1.2rem;width:min(30rem,calc(100vw - 2.4rem));max-height:calc(100vh - 2.4rem);overflow:auto;background:var(--bg);border:1px solid var(--yellow);box-shadow:-6px 6px 0 var(--cyan);display:none}
+.pop.on{display:block}
+.pop .hd{display:flex;justify-content:space-between;background:var(--yellow);color:var(--bg);font:700 1rem var(--head);padding:.2rem .8rem}
+.pop .hd button{color:var(--bg);margin:0}
+.pop .bd{padding:.8rem;display:grid;gap:.6rem}
+.pop textarea,.pop select{width:100%;background:var(--panel);color:var(--text);border:1px solid var(--dim);font:1rem var(--mono);padding:.5rem}
+.pop textarea{resize:vertical;min-height:5.5rem}
+.pop .r{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.pop .r select{flex:1;width:auto}
+.pop .bd button,.pop a{border:1px solid var(--yellow);color:var(--yellow);padding:.25rem .7rem;margin:0;text-decoration:none;font:700 .9rem var(--head)}
+#tr-out{white-space:pre-wrap;min-height:4rem;border-left:3px solid var(--cyan);padding:.3rem .7rem;color:var(--cyan)}
+#radio{left:1.2rem;right:auto}
+#eq{width:100%;height:6rem}
+#radio input{flex:1;accent-color:var(--yellow)}
+</style>
+<div class="pop" id="trans" role="dialog" aria-label="Переводчик">
+<div class="hd"><span>Переводчик</span><button data-x>✕</button></div>
+<div class="bd">
+<div class="r"><select id="tr-from"></select><button id="tr-swap" title="Поменять языки">⇄</button><select id="tr-to"></select></div>
+<textarea id="tr-in" placeholder="Текст для перевода. Ctrl+Enter переводит"></textarea>
+<div class="r"><button id="tr-go">Перевести</button><button id="tr-copy">Копировать</button><a id="tr-dl" target="_blank" rel="noopener">DeepL</a><a id="tr-gg" target="_blank" rel="noopener">Google</a></div>
+<div id="tr-out" aria-live="polite"></div>
+</div></div>
+<div class="pop" id="radio" role="dialog" aria-label="Радио">
+<div class="hd"><span id="st">Радио</span><button data-x>✕</button></div>
+<div class="bd"><canvas id="eq" width="440" height="96"></canvas>
+<div class="r"><button id="play">Играть</button><button id="next">Новый трек</button><input id="vol" type="range" min="0" max="1" step=".01" value=".4" aria-label="Громкость"></div>
+</div></div>
+<script>
+(()=>{
+const g=id=>document.getElementById(id);
+const L={ru:"Русский",en:"Английский",de:"Немецкий",it:"Итальянский",fr:"Французский",es:"Испанский","zh-CN":"Китайский",ja:"Японский"};
+const opts=Object.entries(L).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
+g("tr-from").innerHTML='<option value="Autodetect">Определить язык</option>'+opts;g("tr-to").innerHTML=opts;g("tr-to").value="ru";
+const size=s=>new TextEncoder().encode(s).length;
+function chunks(t){const out=[];let c="";for(const w of t.split(/(\s+)/)){if(size(c+w)>450&&c){out.push(c);c="";}for(const ch of w){if(size(c+ch)>450){out.push(c);c="";}c+=ch;}}if(c.trim())out.push(c);return out;}
+function links(){const t=encodeURIComponent(g("tr-in").value),to=g("tr-to").value,f=g("tr-from").value;
+g("tr-dl").href=`https://www.deepl.com/translator#auto/${to.slice(0,2)}/${t}`;
+g("tr-gg").href=`https://translate.google.com/?sl=${f==="Autodetect"?"auto":f}&tl=${to}&text=${t}&op=translate`;}
+let job=0;
+async function translate(){const t=g("tr-in").value.trim(),o=g("tr-out"),n=++job;if(!t)return;links();o.textContent="Перевожу…";
+try{let res="";for(const p of chunks(t)){const r=await fetch("https://api.mymemory.translated.net/get?q="+encodeURIComponent(p)+"&langpair="+g("tr-from").value+"|"+g("tr-to").value);const j=await r.json();if(+j.responseStatus!==200)throw new Error(j.responseDetails);res+=j.responseData.translatedText+" ";}
+if(n===job)o.textContent=res.trim();}
+catch(e){if(n===job)o.textContent="Не получилось перевести ("+e.message+"). Откройте текст в DeepL или Google кнопками выше.";}}
+g("tr-go").onclick=translate;g("tr-in").oninput=links;g("tr-to").onchange=links;links();
+g("tr-in").onkeydown=e=>{if(e.ctrlKey&&e.key==="Enter")translate();};
+g("tr-copy").onclick=()=>navigator.clipboard.writeText(g("tr-out").textContent);
+g("tr-swap").onclick=()=>{const f=g("tr-from"),to=g("tr-to");if(f.value==="Autodetect")f.value=to.value==="en"?"ru":"en";[f.value,to.value]=[to.value,f.value];links();};
+
+let ac,an,master,timer,step=0,next=0,track;
+const pick=a=>a[Math.random()*a.length|0],hz=m=>440*2**((m-69)/12);
+function make(){const root=pick([33,35,36,38,40]);track={bpm:84+(Math.random()*30|0),prog:pick([[0,-4,3,-2],[0,5,-4,-2],[0,0,-4,-5],[0,3,-2,5]]).map(x=>root+x),arp:Array.from({length:8},()=>pick([0,3,7,10,12,15,19]))};
+g("st").textContent=pick(["Neon","Chrome","Static","Midnight","Acid"])+" "+pick(["Rain","Drive","Ghost","Signal","District"])+" · "+track.bpm+" BPM";}
+function tone(t,f,d,type,v,cut){const o=ac.createOscillator(),a=ac.createGain(),l=ac.createBiquadFilter();o.type=type;o.frequency.value=f;l.frequency.value=cut;a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(l).connect(a).connect(master);o.start(t);o.stop(t+d);}
+function kick(t){const o=ac.createOscillator(),a=ac.createGain();o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(40,t+.15);a.gain.setValueAtTime(.7,t);a.gain.exponentialRampToValueAtTime(.001,t+.25);o.connect(a).connect(master);o.start(t);o.stop(t+.25);}
+function tick(){while(next<ac.currentTime+.6){const d=60/track.bpm/4,i=step%16,root=track.prog[(step/16|0)%4];
+if(i%4===0)kick(next);
+if(i%2===0)tone(next,hz(root),d*1.8,"sawtooth",.22,500);
+if(i%4===2)tone(next,7000+Math.random()*2000,.04,"square",.04,12000);
+tone(next,hz(root+24+track.arp[i%8]),d*2.5,"square",.05,1800);
+if(i===0)[0,3,7].forEach(x=>tone(next,hz(root+24+x),d*16,"sawtooth",.035,900));
+next+=d;step++;}}
+function draw(){if(!timer)return;const c=g("eq").getContext("2d"),b=new Uint8Array(an.frequencyBinCount);an.getByteFrequencyData(b);c.clearRect(0,0,440,96);c.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--cyan");for(let i=0;i<44;i++){const h=b[i]/255*96;for(let y=0;y<h;y+=6)c.fillRect(i*10,96-y-4,8,4);}requestAnimationFrame(draw);}
+function stop(){clearInterval(timer);timer=0;if(ac)ac.suspend();g("play").textContent="Играть";}
+function play(){if(!ac){ac=new AudioContext();master=ac.createGain();an=ac.createAnalyser();an.fftSize=128;master.gain.value=g("vol").value;master.connect(an).connect(ac.destination);}
+ac.resume();if(!track)make();next=ac.currentTime+.05;tick();timer=setInterval(tick,200);g("play").textContent="Пауза";draw();}
+g("play").onclick=()=>timer?stop():play();
+g("next").onclick=()=>{make();step=0;if(!timer)play();};
+g("vol").oninput=e=>{if(master)master.gain.value=e.target.value;};
+
+const open=id=>{g(id).classList.add("on");if(id==="trans")g("tr-in").focus();};
+document.querySelectorAll(".pop [data-x]").forEach(b=>b.onclick=()=>b.closest(".pop").classList.remove("on"));
+addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll(".pop.on").forEach(p=>p.classList.remove("on"));});
+const snd=g("snd");
+for(const [id,name] of [["trans","ПЕРЕВОД"],["radio","РАДИО"]]){const b=document.createElement("button");b.textContent=name;b.onclick=()=>g(id).classList.toggle("on");snd.before(b);}
+const old=runCmd;
+runCmd=function(v){const m=v.trim().match(/^(tr|radio)(?:\s+([\s\S]+))?$/i);if(!m)return old(v);
+if(m[1].toLowerCase()==="radio"){open("radio");play&&!timer&&play();}else{open("trans");if(m[2]){g("tr-in").value=m[2];translate();}}
+return true;};
+})();
 </script>
 </body>
 </html>
